@@ -68,6 +68,24 @@ footer{border-top:1px solid var(--line);padding:27px 0 32px}.footer-row{display:
 .copy-status{font-size:10px;color:var(--teal);min-height:1em}
 @media(max-width:780px){.repo-grid{grid-template-columns:1fr 1fr}.repo-footer{align-items:flex-start;flex-direction:column}.contact-actions{justify-content:flex-start}}
 @media(max-width:520px){.repo-grid{grid-template-columns:1fr}.repo-card{min-height:205px}.contact-actions{flex-direction:column;align-items:stretch}.contact-actions .button{width:100%}}
+
+/* public GitHub API integration */
+.repo-live-wrap{margin-top:34px;padding:25px;border:1px solid var(--line);background:#0d1726}
+.repo-live-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:18px}
+.repo-live-head h3{font-size:18px;margin:0 0 6px}
+.repo-live-head p{font-size:11px;color:var(--muted);line-height:1.9;margin:0}
+#repoLiveStatus{font-size:10px;color:var(--teal);white-space:nowrap}
+.repo-live-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.repo-live-card{display:flex;flex-direction:column;gap:7px;padding:15px;border:1px solid #ffffff18;background:#111d2e;min-width:0;transition:border-color .2s,transform .2s}
+.repo-live-card:hover{border-color:#c7a66b88;transform:translateY(-2px)}
+.repo-live-card strong{font:700 12px Manrope,sans-serif;color:var(--gold2);overflow-wrap:anywhere}
+.repo-live-card span{font-size:10px;color:#aab6c5;line-height:1.8}
+.repo-live-card small{font:500 9px Manrope,sans-serif;color:#71849a}
+.repo-live-empty{font-size:11px;color:var(--muted);padding:15px;border:1px dashed #ffffff25;grid-column:1/-1}
+.repo-live-foot{display:flex;gap:20px;flex-wrap:wrap;margin-top:16px}
+.repo-live-foot a{font-size:10px;color:var(--gold2)}
+@media(max-width:780px){.repo-live-head{display:block}.repo-live-head #repoLiveStatus{display:block;margin-top:10px}.repo-live-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.repo-live-wrap{padding:17px}.repo-live-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -175,6 +193,11 @@ footer{border-top:1px solid var(--line);padding:27px 0 32px}.footer-row{display:
     <h3>أثر | Athar</h3><p>صفحة تعريفية أولية لمبادرة رقمية، مع توثيق واضح لحدود النسخة وعدم استقبال التبرعات أو بيانات المستفيدين.</p><small>m5moshbk / Athar</small>
    </a>
   </div>
+  <div class="repo-live-wrap">
+   <div class="repo-live-head"><div><h3>المستودعات العامة — قراءة مباشرة</h3><p>يجلب الموقع أحدث المستودعات العامة من GitHub دون استخدام مفاتيح أو الوصول إلى المستودعات الخاصة.</p></div><span id="repoLiveStatus" role="status" aria-live="polite">جارٍ الاتصال بـ GitHub…</span></div>
+   <div class="repo-live-grid" id="repoLiveGrid"><div class="repo-live-empty">الروابط المختارة أعلاه متاحة حتى اكتمال قراءة GitHub.</div></div>
+   <div class="repo-live-foot"><a href="https://github.com/m5moshbk?tab=repositories" target="_blank" rel="noopener noreferrer">الحساب m5moshbk ↗</a><a href="https://github.com/m5moshb?tab=repositories" target="_blank" rel="noopener noreferrer">الحساب m5moshb ↗</a></div>
+  </div>
   <div class="repo-footer"><span>المستودعات الخاصة لا تُعرض في الواجهة العامة.</span><a href="https://github.com/m5moshbk?tab=repositories" target="_blank" rel="noopener noreferrer">استعراض المستودعات العامة على GitHub ↗</a></div>
  </div>
 </section>
@@ -252,6 +275,36 @@ async function copyRequestBrief(){
  }catch(error){copyStatus.textContent='تعذر النسخ تلقائياً؛ حدّد النص يدوياً أو افتح GitHub.';}
 }
 copyButton.addEventListener('click',copyRequestBrief);
+async function loadPublicRepositories(){
+ const grid=document.getElementById('repoLiveGrid'),status=document.getElementById('repoLiveStatus');
+ const accounts=['m5moshbk','m5moshb'];
+ try{
+  const results=await Promise.allSettled(accounts.map(async owner=>{
+   const response=await fetch('https://api.github.com/users/'+owner+'/repos?type=owner&sort=updated&per_page=100',{headers:{Accept:'application/vnd.github+json'}});
+   if(!response.ok)throw new Error(owner+' HTTP '+response.status);
+   return await response.json();
+  }));
+  const repos=results.flatMap(result=>result.status==='fulfilled'?result.value:[]);
+  const selected=repos.filter(repo=>!repo.fork&&!repo.archived&&repo.size>0).sort((a,b)=>new Date(b.pushed_at||b.updated_at)-new Date(a.pushed_at||a.updated_at)).slice(0,8);
+  if(!selected.length)throw new Error('No public repository data returned');
+  grid.replaceChildren();
+  selected.forEach(repo=>{
+   const card=document.createElement('a');card.className='repo-live-card';card.href=repo.html_url;card.target='_blank';card.rel='noopener noreferrer';
+   const title=document.createElement('strong');title.textContent=repo.full_name;
+   const description=document.createElement('span');description.textContent=repo.description||'لا يوجد وصف منشور لهذا المستودع.';
+   const meta=document.createElement('small');meta.textContent=(repo.language||'Source')+' · '+(repo.owner?.login||'GitHub')+' · '+new Date(repo.pushed_at||repo.updated_at).toLocaleDateString('ar-SA');
+   card.append(title,description,meta);grid.appendChild(card);
+  });
+  status.textContent='تم جلب '+selected.length+' مستودعات عامة';
+ }catch(error){
+  status.textContent='تعذر جلب البيانات الآن';
+  grid.replaceChildren();
+  const fallback=document.createElement('div');fallback.className='repo-live-empty';fallback.textContent='تعذر الاتصال بواجهة GitHub العامة أو تجاوز حد الطلبات. استخدم الروابط الثابتة أعلاه أو افتح حسابات GitHub مباشرة.';
+  grid.appendChild(fallback);
+ }
+}
+loadPublicRepositories();
+
 
 const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(!reduce&&'IntersectionObserver'in window){const io=new IntersectionObserver(items=>items.forEach(item=>{if(item.isIntersecting){item.target.classList.add('visible');io.unobserve(item.target)}}),{threshold:.12});document.querySelectorAll('.reveal').forEach(el=>io.observe(el));}else{document.querySelectorAll('.reveal').forEach(el=>el.classList.add('visible'));}
