@@ -45,3 +45,5 @@
 - فحص بنيوي لروابط الأقسام الداخلية ومعرّفات HTML.
 - التحقق من وجود أهداف روابط البطاقات ومعالجات أحداث القائمة والنسخ في المصدر.
 - لم يُنفذ اختبار متصفح بصري شامل أو اختبار end-to-end على أجهزة فعلية؛ لا تُعد هذه النسخة مختبرة بصرياً بالكامل.
+- GitHub Actions workflow: `.github/workflows/site-check.yml` runs the standard-library validator on pushes and pull requests to `main`.
+- Local check: `python scripts/validate_site.py`.
